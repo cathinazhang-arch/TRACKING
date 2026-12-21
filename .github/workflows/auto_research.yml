@@ -1,0 +1,56 @@
+name: Auto Research (4+ Hours)
+
+on:
+  workflow_dispatch:
+    inputs:
+      research_topic:
+        description: "What topic should be researched?"
+        required: true
+        type: string
+        default: "solid state batteries cost and adoption"
+      duration_hours:
+        description: "How many hours to run? (min 4, max 5)"
+        required: true
+        type: choice
+        default: "4"
+        options:
+          - "4"
+          - "4.5"
+          - "5"
+
+permissions:
+  contents: write  # Grants push access upfront so the job never hits a permission error
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330  # 5.5 hours max ceiling for this job
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Auto Research Script
+        env:
+          RESEARCH_TOPIC: ${{ inputs.research_topic }}
+          DURATION_HOURS: ${{ inputs.duration_hours }}
+          NEWS_API_KEY: ${{ secrets.NEWS_API_KEY }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: python researcher.py
+
+      - name: Save Final Paper & Data to Repo
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/
+          git commit -m "Add automated research paper for ${{ inputs.research_topic }}" || echo "No new changes"
+          git push
